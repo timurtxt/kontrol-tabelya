@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Отметиться — Контроль Табеля</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <h3>Отметиться — Контроль Табеля</h3>
+  <div id="reader" style="width:320px"></div>
+  <p>Имя сотрудника: <input id="user_name" placeholder="ФИО"></p>
+  <p><button id="startBtn">Начать сканирование</button></p>
+  <div id="result"></div>
+
+<script>
+const webAppUrl = 'https://script.google.com/macros/s/AKfycbw-Y5NOvIlhJ19jhnom6AICxEWicCI1On2ekk5ZCSn7CASwyV2l2bUuJkFCRquPei8/exec';
+
+document.getElementById('startBtn').addEventListener('click', function(){
+  const userName = document.getElementById('user_name').value || 'Неизвестный';
+  const html5QrcodeScanner = new Html5Qrcode("reader");
+
+  html5QrcodeScanner.start(
+    { facingMode: "environment" }, // задняя камера
+    { fps: 10, qrbox: 250 },
+    (decodedText, decodedResult) => {
+      const parts = decodedText.split('|');
+      const object_id = parts[0];
+      const token = parts[1] || '';
+
+      navigator.geolocation.getCurrentPosition(function(pos){
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const payload = {
+          user_name: userName,
+          user_id: '',
+          object_id: object_id,
+          lat: lat,
+          lon: lon,
+          token: token,
+          photo_url: '',
+          note: ''
+        };
+
+        fetch(webAppUrl, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        }).then(r => r.json()).then(j => {
+          if(j.ok){
+            document.getElementById('result').innerText = '✅ Отметка записана: ' + object_id;
+          } else {
+            document.getElementById('result').innerText = '❌ Ошибка: ' + (j.error || 'Неизвестная');
+          }
+        }).catch(err => {
+          document.getElementById('result').innerText = '⚠️ Ошибка сети: ' + err;
+        });
+
+        html5QrcodeScanner.stop().catch(()=>{});
+      }, function(err){
+        document.getElementById('result').innerText = 'Ошибка геолокации: ' + err.message;
+      }, { enableHighAccuracy: true });
+    },
+    (errorMessage) => {}
+  ).catch(err => {
+    document.getElementById('result').innerText = 'Не удалось запустить камеру: ' + err;
+  });
+});
+</script>
+</body>
+</html>
